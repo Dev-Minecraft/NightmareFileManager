@@ -102,7 +102,7 @@ jobs:
             const owner = context.repo.owner;
             const repo = context.repo.repo;
             const message = context.payload.head_commit?.message || '';
-            const versionFromMessage = message.match(/^release:\\s*(v?\\d+\\.\\d+\\.\\d+)/)?.[1];
+            const versionFromMessage = message.match(/^release:\s*(v?\d+\\.\d+\\.\d+)/)?.[1];
             const tag = context.ref.startsWith('refs/tags/')
               ? context.ref_name
               : (versionFromMessage?.startsWith('v') ? versionFromMessage : `v${versionFromMessage}`);

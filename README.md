@@ -7,6 +7,8 @@ Nightmare File Manager is an Android-native file manager project. The first mile
 - Pick a storage folder using Android Storage Access Framework (SAF).
 - Keep access through persisted SAF permissions.
 - Browse folders and files.
+- Open files with compatible apps installed on the device.
+- Refresh the current folder listing.
 - Search by name and sort by name, extension, or size.
 - Create folders, rename items, and delete items.
 - Long-press to select multiple items.

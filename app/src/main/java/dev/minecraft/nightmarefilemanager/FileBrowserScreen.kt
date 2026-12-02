@@ -261,7 +261,7 @@ fun FileBrowserScreen() {
 
     if (dialog == "folder" || dialog == "rename") {
         AlertDialog(
-            onDismissRequest = { dialog = null },
+            onDismissRequest = { if (dialog == "rename") infoTarget = null; dialog = null },
             title = { Text(if (dialog == "folder") "Tạo thư mục" else "Đổi tên") },
             text = {
                 OutlinedTextField(value = nameInput, onValueChange = { nameInput = it }, singleLine = true, label = { Text("Tên") })
@@ -271,10 +271,10 @@ fun FileBrowserScreen() {
                     val name = nameInput.trim()
                     if (name.isNotEmpty()) {
                         if (dialog == "folder") {
-                            val created = current?.createDirectory(name)
+                            val created = runCatching { current?.createDirectory(name) }.getOrNull()
                             notice = if (created != null) "Đã tạo thư mục" else "Tạo thư mục thất bại"
                         } else {
-                            val renamed = infoTarget?.renameTo(name) ?: false
+                            val renamed = runCatching { infoTarget?.renameTo(name) ?: false }.getOrDefault(false)
                             notice = if (renamed) "Đã đổi tên" else "Đổi tên thất bại"
                         }
                         refresh()
@@ -283,7 +283,7 @@ fun FileBrowserScreen() {
                     dialog = null
                 }) { Text("Lưu") }
             },
-            dismissButton = { TextButton(onClick = { dialog = null }) { Text("Hủy") } }
+            dismissButton = { TextButton(onClick = { if (dialog == "rename") infoTarget = null; dialog = null }) { Text("Hủy") } }
         )
     }
 
@@ -295,7 +295,7 @@ fun FileBrowserScreen() {
             text = { Text("Bạn có chắc muốn xóa ${deleteTargets.size} mục đã chọn không?") },
             confirmButton = {
                 TextButton(onClick = {
-                    val deleted = deleteTargets.count { it.delete() }
+                    val deleted = deleteTargets.count { target -> runCatching { target.delete() }.getOrDefault(false) }
                     deleteTargets = emptyList()
                     refresh()
                     notice = "Đã xóa $deleted mục"
@@ -388,8 +388,8 @@ private fun FileRow(
                 )
             }
             IconButton(onClick = onInfo) { Icon(Icons.Default.Info, contentDescription = "Thông tin") }
-            IconButton(onClick = onRename) { Icon(Icons.Default.Edit, contentDescription = "Đổi tên") }
-            IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = "Xóa") }
+            IconButton(onClick = onRename, enabled = file.canWrite()) { Icon(Icons.Default.Edit, contentDescription = "Đổi tên") }
+            IconButton(onClick = onDelete, enabled = file.canWrite()) { Icon(Icons.Default.Delete, contentDescription = "Xóa") }
         }
     }
 }

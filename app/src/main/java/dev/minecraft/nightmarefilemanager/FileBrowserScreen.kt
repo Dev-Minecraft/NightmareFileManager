@@ -73,6 +73,7 @@ fun FileBrowserScreen() {
     var infoTarget by remember { mutableStateOf<DocumentFile?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
     var refreshToken by remember { mutableStateOf(0) }
+    var deleteTargets by remember { mutableStateOf<List<DocumentFile>>(emptyList()) }
 
     val treePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -169,11 +170,7 @@ fun FileBrowserScreen() {
                 ) {
                     Text("Đã chọn ${selected.size} mục")
                     TextButton(onClick = {
-                        val targets = allFiles.filter { it.uri in selected }
-                        targets.forEach { it.delete() }
-                        selected.clear()
-                        refresh()
-                        notice = "Đã xóa mục đã chọn"
+                        deleteTargets = allFiles.filter { it.uri in selected }
                     }) {
                         Icon(Icons.Default.Delete, contentDescription = null)
                         Text("Xóa")
@@ -215,11 +212,7 @@ fun FileBrowserScreen() {
                                 },
                                 onInfo = { infoTarget = it },
                                 onRename = { infoTarget = it; nameInput = it.name.orEmpty(); dialog = "rename" },
-                                onDelete = { file ->
-                                    val ok = file.delete()
-                                    refresh()
-                                    notice = if (ok) "Đã xóa" else "Không thể xóa mục này"
-                                }
+                                onDelete = { file -> deleteTargets = listOf(file) }
                             )
                             Column(Modifier.weight(0.38f).fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("BẢNG THÔNG TIN", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
@@ -254,11 +247,7 @@ fun FileBrowserScreen() {
                             },
                             onInfo = { infoTarget = it },
                             onRename = { infoTarget = it; nameInput = it.name.orEmpty(); dialog = "rename" },
-                            onDelete = { file ->
-                                val ok = file.delete()
-                                refresh()
-                                notice = if (ok) "Đã xóa" else "Không thể xóa mục này"
-                            }
+                            onDelete = { file -> deleteTargets = listOf(file) }
                         )
                     }
                 }
@@ -289,11 +278,32 @@ fun FileBrowserScreen() {
                             notice = if (renamed) "Đã đổi tên" else "Đổi tên thất bại"
                         }
                         refresh()
+                        if (dialog == "rename") infoTarget = null
                     }
                     dialog = null
                 }) { Text("Lưu") }
             },
             dismissButton = { TextButton(onClick = { dialog = null }) { Text("Hủy") } }
+        )
+    }
+
+
+    if (deleteTargets.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { deleteTargets = emptyList() },
+            title = { Text("Xác nhận xóa") },
+            text = { Text("Bạn có chắc muốn xóa ${deleteTargets.size} mục đã chọn không?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val deleted = deleteTargets.count { it.delete() }
+                    deleteTargets = emptyList()
+                    refresh()
+                    notice = "Đã xóa $deleted mục"
+                }) { Text("Xóa") }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTargets = emptyList() }) { Text("Hủy") }
+            }
         )
     }
 

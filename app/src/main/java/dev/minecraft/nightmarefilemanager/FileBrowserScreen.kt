@@ -4,7 +4,8 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,7 +34,6 @@ import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Material3
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -71,6 +71,7 @@ fun FileBrowserScreen() {
     var nameInput by remember { mutableStateOf("") }
     var infoTarget by remember { mutableStateOf<DocumentFile?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var refreshToken by remember { mutableStateOf(0) }
 
     val treePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -91,7 +92,7 @@ fun FileBrowserScreen() {
     }
 
     val directory = current
-    val allFiles = remember(directory, query, sortMode) {
+    val allFiles = remember(directory, query, sortMode, refreshToken) {
         val children = directory?.listFiles()?.toList().orEmpty()
         val filtered = if (query.isBlank()) children else children.filter {
             it.name.orEmpty().contains(query, ignoreCase = true)
@@ -104,7 +105,7 @@ fun FileBrowserScreen() {
     }
 
     fun refresh() {
-        current = directory
+        refreshToken++
         selected.clear()
     }
 
@@ -283,7 +284,7 @@ private fun FileRow(
     onDelete: () -> Unit
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)

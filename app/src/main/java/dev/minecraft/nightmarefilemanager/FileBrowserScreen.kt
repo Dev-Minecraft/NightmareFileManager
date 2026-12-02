@@ -77,6 +77,8 @@ fun FileBrowserScreen() {
     var notice by remember { mutableStateOf<String?>(null) }
     var refreshToken by remember { mutableStateOf(0) }
     var deleteTargets by remember { mutableStateOf<List<DocumentFile>>(emptyList()) }
+    var clipboardItems by remember { mutableStateOf<List<DocumentFile>>(emptyList()) }
+    var clipboardMode by remember { mutableStateOf("copy") }
 
     val treePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -175,11 +177,64 @@ fun FileBrowserScreen() {
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text("Đã chọn ${selected.size} mục")
-                    TextButton(onClick = {
-                        deleteTargets = allFiles.filter { it.uri in selected }
-                    }) {
-                        Icon(Icons.Default.Delete, contentDescription = null)
-                        Text("Xóa")
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        TextButton(onClick = {
+                            clipboardItems = allFiles.filter { it.uri in selected }
+                            clipboardMode = "copy"
+                            selected.clear()
+                            notice = "Đã sao chép vào bộ nhớ tạm. Hãy mở thư mục đích và nhấn Dán."
+                        }) { Text("Sao chép") }
+                        TextButton(onClick = {
+                            clipboardItems = allFiles.filter { it.uri in selected }
+                            clipboardMode = "move"
+                            selected.clear()
+                            notice = "Đã chọn mục để di chuyển. Hãy mở thư mục đích và nhấn Dán."
+                        }) { Text("Di chuyển") }
+                        TextButton(onClick = {
+                            deleteTargets = allFiles.filter { it.uri in selected }
+                        }) {
+                            Icon(Icons.Default.Delete, contentDescription = null)
+                            Text("Xóa")
+                        }
+                    }
+                }
+            }
+
+            if (clipboardItems.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        "${if (clipboardMode == "copy") "Sao chép" else "Di chuyển"}: ${clipboardItems.size} mục",
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                    Row {
+                        TextButton(
+                            enabled = directory?.canWrite() == true,
+                            onClick = {
+                                val targetDirectory = directory
+                                if (targetDirectory == null) {
+                                    notice = "Hãy chọn thư mục đích trước"
+                                } else if (clipboardItems.any { isSameOrDescendant(targetDirectory, it) }) {
+                                    notice = "Không thể dán thư mục vào chính nó hoặc thư mục con"
+                                } else {
+                                    val copied = clipboardItems.count { source ->
+                                        runCatching { copyDocument(context, source, targetDirectory) }.getOrDefault(false)
+                                    }
+                                    if (clipboardMode == "move" && copied == clipboardItems.size) {
+                                        val moved = clipboardItems.count { runCatching { it.delete() }.getOrDefault(false) }
+                                        notice = "Đã di chuyển $moved/${clipboardItems.size} mục"
+                                        clipboardItems = emptyList()
+                                    } else {
+                                        notice = "Đã sao chép $copied/${clipboardItems.size} mục"
+                                    }
+                                    refresh()
+                                }
+                            }
+                        ) { Text("Dán") }
+                        TextButton(onClick = { clipboardItems = emptyList() }) { Text("Hủy") }
                     }
                 }
             }
@@ -426,5 +481,74 @@ private fun openFile(context: android.content.Context, file: DocumentFile) {
         context.startActivity(Intent.createChooser(intent, "Mở tệp bằng"))
     }.onFailure {
         Toast.makeText(context, "Không tìm thấy ứng dụng phù hợp để mở tệp", Toast.LENGTH_SHORT).show()
+    }
+}
+
+
+private fun isSameOrDescendant(destination: DocumentFile, source: DocumentFile): Boolean {
+    var cursor: DocumentFile? = destination
+    while (cursor != null) {
+        if (cursor.uri == source.uri) return true
+        cursor = cursor.parentFile
+    }
+    return false
+}
+
+private fun copyDocument(
+    context: android.content.Context,
+    source: DocumentFile,
+    destinationDirectory: DocumentFile
+): Boolean {
+    val originalName = source.name ?: "Untitled"
+    val targetName = uniqueDocumentName(destinationDirectory, originalName)
+    val target = if (source.isDirectory) {
+        destinationDirectory.createDirectory(targetName)
+    } else {
+        val extension = originalName.substringAfterLast('.', "").lowercase()
+        val mime = context.contentResolver.getType(source.uri)
+            ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+            ?: "application/octet-stream"
+        destinationDirectory.createFile(mime, targetName)
+    } ?: return false
+
+    return try {
+        if (source.isDirectory) {
+            for (child in source.listFiles()) {
+                if (!copyDocument(context, child, target)) {
+                    target.delete()
+                    return false
+                }
+            }
+        } else {
+            val input = context.contentResolver.openInputStream(source.uri) ?: run {
+                target.delete()
+                return false
+            }
+            val output = context.contentResolver.openOutputStream(target.uri) ?: run {
+                input.close()
+                target.delete()
+                return false
+            }
+            input.use { inputStream ->
+                output.use { outputStream -> inputStream.copyTo(outputStream) }
+            }
+        }
+        true
+    } catch (_: Exception) {
+        target.delete()
+        false
+    }
+}
+
+private fun uniqueDocumentName(directory: DocumentFile, name: String): String {
+    if (directory.findFile(name) == null) return name
+    val dot = name.lastIndexOf('.')
+    val base = if (dot > 0) name.substring(0, dot) else name
+    val extension = if (dot > 0) name.substring(dot) else ""
+    var index = 1
+    while (true) {
+        val candidate = "$base ($index)$extension"
+        if (directory.findFile(candidate) == null) return candidate
+        index++
     }
 }

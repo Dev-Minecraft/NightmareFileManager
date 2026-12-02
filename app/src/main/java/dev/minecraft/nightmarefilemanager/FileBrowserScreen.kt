@@ -192,28 +192,68 @@ fun FileBrowserScreen() {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(if (query.isBlank()) "Thư mục này đang trống" else "Không tìm thấy kết quả")
                 }
+
             } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(allFiles, key = { it.uri.toString() }) { file ->
-                        FileRow(
-                            file = file,
-                            selected = file.uri in selected,
-                            onClick = {
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    if (maxWidth >= 760.dp) {
+                        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            FileListContent(
+                                modifier = Modifier.weight(0.62f).fillMaxSize(),
+                                files = allFiles,
+                                selected = selected,
+                                onClick = { file ->
+                                    if (selected.isNotEmpty()) {
+                                        if (file.uri in selected) selected.remove(file.uri) else selected.add(file.uri)
+                                    } else if (file.isDirectory) {
+                                        current = file
+                                        query = ""
+                                    } else infoTarget = file
+                                },
+                                onLongClick = { file ->
+                                    if (file.uri in selected) selected.remove(file.uri) else selected.add(file.uri)
+                                },
+                                onInfo = { infoTarget = it },
+                                onRename = { infoTarget = it; nameInput = it.name.orEmpty(); dialog = "rename" },
+                                onDelete = { file ->
+                                    val ok = file.delete()
+                                    refresh()
+                                    notice = if (ok) "Đã xóa" else "Không thể xóa mục này"
+                                }
+                            )
+                            Column(Modifier.weight(0.38f).fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("BẢNG THÔNG TIN", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                val focused = allFiles.firstOrNull { it.uri in selected } ?: infoTarget
+                                if (focused == null) {
+                                    Text("Chọn một mục để xem thông tin")
+                                } else {
+                                    Text(focused.name ?: "(không tên)", fontWeight = FontWeight.SemiBold)
+                                    Text(if (focused.isDirectory) "Thư mục" else "Tệp")
+                                    Text("Dung lượng: ${formatBytes(focused.length())}")
+                                    Text("Sửa đổi: ${DateFormat.getDateTimeInstance().format(Date(focused.lastModified()))}")
+                                    Text("Quyền ghi: ${if (focused.canWrite()) "Có" else "Không"}")
+                                }
+                                Text("Bố cục hai cột cho tablet và màn hình lớn", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    } else {
+                        FileListContent(
+                            modifier = Modifier.fillMaxSize(),
+                            files = allFiles,
+                            selected = selected,
+                            onClick = { file ->
                                 if (selected.isNotEmpty()) {
                                     if (file.uri in selected) selected.remove(file.uri) else selected.add(file.uri)
                                 } else if (file.isDirectory) {
                                     current = file
                                     query = ""
-                                } else {
-                                    infoTarget = file
-                                }
+                                } else infoTarget = file
                             },
-                            onLongClick = {
+                            onLongClick = { file ->
                                 if (file.uri in selected) selected.remove(file.uri) else selected.add(file.uri)
                             },
-                            onInfo = { infoTarget = file },
-                            onRename = { infoTarget = file; nameInput = file.name.orEmpty(); dialog = "rename" },
-                            onDelete = {
+                            onInfo = { infoTarget = it },
+                            onRename = { infoTarget = it; nameInput = it.name.orEmpty(); dialog = "rename" },
+                            onDelete = { file ->
                                 val ok = file.delete()
                                 refresh()
                                 notice = if (ok) "Đã xóa" else "Không thể xóa mục này"
@@ -270,6 +310,33 @@ fun FileBrowserScreen() {
             },
             confirmButton = { TextButton(onClick = { infoTarget = null }) { Text("Đóng") } }
         )
+    }
+}
+
+
+@Composable
+private fun FileListContent(
+    modifier: Modifier,
+    files: List<DocumentFile>,
+    selected: List<Uri>,
+    onClick: (DocumentFile) -> Unit,
+    onLongClick: (DocumentFile) -> Unit,
+    onInfo: (DocumentFile) -> Unit,
+    onRename: (DocumentFile) -> Unit,
+    onDelete: (DocumentFile) -> Unit
+) {
+    LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        items(files, key = { it.uri.toString() }) { file ->
+            FileRow(
+                file = file,
+                selected = file.uri in selected,
+                onClick = { onClick(file) },
+                onLongClick = { onLongClick(file) },
+                onInfo = { onInfo(file) },
+                onRename = { onRename(file) },
+                onDelete = { onDelete(file) }
+            )
+        }
     }
 }
 

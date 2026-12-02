@@ -41,7 +41,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SmallTopAppBar
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -116,7 +116,7 @@ fun FileBrowserScreen() {
 
     Scaffold(
         topBar = {
-            SmallTopAppBar(
+            TopAppBar(
                 title = {
                     Column {
                         Text("NIGHTMARE FILE MANAGER", fontWeight = FontWeight.Bold)
@@ -149,7 +149,7 @@ fun FileBrowserScreen() {
                         sortMode = SortMode.entries[(sortMode.ordinal + 1) % SortMode.entries.size]
                     }) { Icon(Icons.Default.Sort, contentDescription = "Đổi cách sắp xếp") }
                 },
-                colors = TopAppBarDefaults.smallTopAppBarColors(
+                colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface
                 )
             )

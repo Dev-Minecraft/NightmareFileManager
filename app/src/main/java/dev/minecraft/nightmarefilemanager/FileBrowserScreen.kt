@@ -2,6 +2,8 @@ package dev.minecraft.nightmarefilemanager
 
 import android.content.Intent
 import android.net.Uri
+import android.webkit.MimeTypeMap
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -25,6 +27,7 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
@@ -133,6 +136,9 @@ fun FileBrowserScreen() {
                     }) { Icon(Icons.Default.ArrowBack, contentDescription = "Thư mục cha") }
                 },
                 actions = {
+                    IconButton(onClick = { refresh() }, enabled = directory != null) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Làm mới")
+                    }
                     IconButton(onClick = { treePicker.launch(null) }) {
                         Icon(Icons.Default.Folder, contentDescription = "Chọn thư mục")
                     }
@@ -205,7 +211,7 @@ fun FileBrowserScreen() {
                                     } else if (file.isDirectory) {
                                         current = file
                                         query = ""
-                                    } else infoTarget = file
+                                    } else openFile(context, file)
                                 },
                                 onLongClick = { file ->
                                     if (file.uri in selected) selected.remove(file.uri) else selected.add(file.uri)
@@ -240,7 +246,7 @@ fun FileBrowserScreen() {
                                 } else if (file.isDirectory) {
                                     current = file
                                     query = ""
-                                } else infoTarget = file
+                                } else openFile(context, file)
                             },
                             onLongClick = { file ->
                                 if (file.uri in selected) selected.remove(file.uri) else selected.add(file.uri)
@@ -401,4 +407,24 @@ private fun formatBytes(bytes: Long): String {
     val mb = kb / 1024.0
     if (mb < 1024) return String.format("%.1f MB", mb)
     return String.format("%.2f GB", mb / 1024.0)
+}
+
+
+private fun openFile(context: android.content.Context, file: DocumentFile) {
+    val uri = file.uri
+    val extension = file.name.orEmpty().substringAfterLast('.', "").lowercase()
+    val mimeType = context.contentResolver.getType(uri)
+        ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+        ?: "*/*"
+
+    val intent = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(uri, mimeType)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+
+    runCatching {
+        context.startActivity(Intent.createChooser(intent, "Mở tệp bằng"))
+    }.onFailure {
+        Toast.makeText(context, "Không tìm thấy ứng dụng phù hợp để mở tệp", Toast.LENGTH_SHORT).show()
+    }
 }

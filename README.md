@@ -11,6 +11,9 @@ Nightmare File Manager is an Android-native file manager project. The first mile
 - Refresh the current folder listing.
 - Search by name and sort by name, extension, or size.
 - Create folders, rename items, and delete items.
+- Open files with compatible installed Android apps.
+- Copy and move files or folders recursively through SAF.
+- Avoid overwriting by generating a unique destination name for conflicts.
 - Long-press to select multiple items.
 - View file type, size, modified time, and write access.
 - Adaptive two-pane layout on wide screens.
@@ -48,4 +51,4 @@ Requirements:
 
 ## Status
 
-Early development. The initial source foundation is committed, but a successful Android build and device test have not yet been confirmed. Do not distribute as a stable release.
+The Android debug build is verified by GitHub Actions. The project is still in early development and requires real-device testing before it can be considered stable. Version-tag pushes (`v*`) publish an automated GitHub pre-release containing the debug APK.
